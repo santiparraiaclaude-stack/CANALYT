@@ -709,13 +709,14 @@ def textos_en_camara(cam, plan, lente, conf=None):
         color, tam = (AMARILLO, 112) if w["final"] else (BLANCO, 100)
         if len(w["texto"]) > 11:
             tam *= 11.5 / len(w["texto"])
-        pop(texto_doble(w["texto"], tam * px, color, cam, (0, y_de(0.60), -1)), f0, f1)
+        pop(texto_doble(w["texto"], tam * px, color, cam, (0, y_de(0.60), -1),
+                        grosor=0.11 if w["final"] else 0.08), f0, f1)
 
     if plan["titulo"]:
         t = plan["titulo"]
         color_t = tuple(conf.get("color_titulo", AMARILLO))
         objs = texto_doble(t["texto"], 86 * px, color_t, cam, (0, y_de(conf.get("titulo_altura", 0.17)), -1),
-                           grosor=0.045)
+                           grosor=0.11)
         pop(objs, fr(t["t0"]) + 2, fr(t["t1"]))
 
     for av in plan["avisos"]:
