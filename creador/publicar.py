@@ -17,7 +17,7 @@ Configuración en .env:
     CANAL_HORAS=18:30              horas de publicación, separadas por comas
     CANAL_REDES=tiktok,instagram,youtube,facebook
 
-Cada video necesita salida/<nombre>/publicar.json (lo escribe el comando /final):
+Cada video necesita salida/<3d o miedo>/<nombre>/publicar.json (lo escribe el comando /final):
     {"titulo": "...", "descripcion": "...", "hashtags": ["ingenieria", ...],
      "comentario": "¿Qué construimos mañana?", "tema": "puentes", "gancho": "pregunta"}
 
@@ -39,6 +39,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
 sys.path.insert(0, AQUI)
 import voz  # noqa: E402  (solo para leer el .env)
+from rutas import carpeta_salida  # noqa: E402
 
 API = os.environ.get("UPLOAD_POST_URL", "https://api.upload-post.com/api")
 CANAL = os.path.join(RAIZ, "canal")
@@ -148,7 +149,7 @@ def siguiente_hueco(c, registro):
 def datos_del_video(nombre):
     """Lo que hace falta saber del video para analizarlo después."""
     out = {}
-    lt = leer(os.path.join(RAIZ, "salida", nombre, "linea_tiempo_es.json"), None)
+    lt = leer(os.path.join(carpeta_salida(nombre), "linea_tiempo_es.json"), None)
     if lt:
         out["duracion"] = lt["duracion_total"]
         out["escenas"] = len(lt["escenas"])
@@ -160,7 +161,7 @@ def datos_del_video(nombre):
 
 def programar(a):
     c = exigir_config()
-    carpeta = os.path.join(RAIZ, "salida", a.nombre)
+    carpeta = carpeta_salida(a.nombre)
     video = a.video or os.path.join(carpeta, "video_es_alta.mp4")
     if not os.path.exists(video):
         sys.exit(f"No encuentro {video}. Haz primero el render final (/final {a.nombre}).")
@@ -302,7 +303,7 @@ def fecha_bonita(texto):
 def agendar(a):
     """Reserva la fecha del video y deja los textos listos para copiar y pegar."""
     c = cfg()
-    carpeta = os.path.join(RAIZ, "salida", a.nombre)
+    carpeta = carpeta_salida(a.nombre)
     textos = leer(os.path.join(carpeta, "publicar.json"), None)
     if not textos:
         sys.exit(f"Falta {carpeta}/publicar.json con título, descripción y hashtags.")
@@ -325,7 +326,7 @@ def agendar(a):
     pie = f"{textos['titulo']}\n\n{textos.get('descripcion', '')}\n\n{etiquetas}".strip()
     md = [f"# {textos['titulo']}", "",
           f"**Publicar el {fecha_bonita(fecha)}** (hora de {c['zona']})", "",
-          f"Archivo: `salida/{a.nombre}/video_es_alta.mp4`", "",
+          f"Archivo: `{os.path.relpath(carpeta, RAIZ)}/video_es_alta.mp4`", "",
           "En todas las redes: marca el video como **contenido generado con IA**.", ""]
     for red, donde in REDES_MANUAL.items():
         md += [f"## {donde}", ""]
@@ -352,8 +353,12 @@ def calendario(_a):
     ahora = dt.datetime.now(ZoneInfo(c["zona"])).strftime("%Y-%m-%dT%H:%M:00")
     print("Calendario de publicaciones:")
     for r in registro:
+        en = [red for red in REDES_SUBIR if red in r.get("programado_en", {})]
         if r.get("subido"):
             marca = "✅ subido"
+        elif en:
+            marca = "📤 programado en " + ", ".join(en) + " (faltan " + \
+                ", ".join(x for x in REDES_SUBIR if x not in en) + ")"
         elif r["fecha"] < ahora:
             marca = "⚠️  ATRASADO: falta subirlo"
         else:
@@ -374,6 +379,127 @@ def subido(a):
             r.setdefault("enlaces", {})[red] = getattr(a, red)
     guardar(REGISTRO, registro)
     print(f"✅ '{r['titulo']}' marcado como subido.")
+
+
+# --- /subir: Claude sube y programa en las 3 redes con el Chrome del usuario -----
+
+REDES_SUBIR = ("tiktok", "instagram", "youtube")
+CUENTAS = os.path.join(CANAL, "cuentas.json")
+
+
+def pendientes(a):
+    """Videos del calendario con alguna red sin programar, con todo lo que /subir necesita."""
+    c = cfg()
+    ahora = dt.datetime.now(ZoneInfo(c["zona"]))
+    limite = (ahora + dt.timedelta(days=a.dias)).strftime("%Y-%m-%dT23:59:00")
+    cuentas = leer(CUENTAS, {})
+    salida = []
+    for r in sorted(leer(REGISTRO, []), key=lambda r: r["fecha"]):
+        if r.get("subido") or r["fecha"] > limite or (a.nombre and r["nombre"] != a.nombre):
+            continue
+        faltan = [red for red in REDES_SUBIR if red not in r.get("programado_en", {})]
+        if not faltan:
+            continue
+        carpeta = carpeta_salida(r["nombre"])
+        cat = os.path.basename(os.path.dirname(carpeta))
+        textos = leer(os.path.join(carpeta, "publicar.json"), {}) or {}
+        etiquetas = " ".join("#" + h.lstrip("#") for h in textos.get("hashtags", []))
+        salida.append({
+            "nombre": r["nombre"], "fecha": r["fecha"].replace("T", " ")[:16],
+            "atrasado": r["fecha"] < ahora.strftime("%Y-%m-%dT%H:%M:00"),
+            "faltan": faltan, "ya_programado": r.get("programado_en", {}),
+            "video": os.path.join(carpeta, "video_es_alta.mp4"),
+            "existe_video": os.path.exists(os.path.join(carpeta, "video_es_alta.mp4")),
+            "cuentas": cuentas.get(cat, {}), "categoria": cat,
+            "titulo": textos.get("titulo", r["titulo"]),
+            "texto": f"{textos.get('titulo', r['titulo'])}\n\n{textos.get('descripcion', '')}\n\n{etiquetas}".strip(),
+            "titulo_youtube": textos.get("titulo", r["titulo"])[:90] + " #shorts",
+            "comentario": textos.get("comentario", ""),
+        })
+    print(json.dumps(salida, ensure_ascii=False, indent=1))
+
+
+def programado(a):
+    """Anota que el video ya está programado en una red (y su enlace). Con las 3, queda subido."""
+    if a.red not in REDES_SUBIR:
+        sys.exit(f"Red desconocida: {a.red} (usa {', '.join(REDES_SUBIR)})")
+    registro = leer(REGISTRO, [])
+    r = next((x for x in registro if x["nombre"] == a.nombre), None)
+    if not r:
+        sys.exit(f"'{a.nombre}' no está en el calendario.")
+    if a.fecha:
+        r["fecha"] = a.fecha.replace(" ", "T") + (":00" if len(a.fecha) == 16 else "")
+    r.setdefault("programado_en", {})[a.red] = r["fecha"]
+    if a.enlace:
+        r.setdefault("enlaces", {})[a.red] = a.enlace
+    if all(red in r["programado_en"] for red in REDES_SUBIR):
+        r["subido"] = True
+        r["fecha_subida"] = dt.datetime.now(ZoneInfo(cfg()["zona"])).strftime("%Y-%m-%dT%H:%M:00")
+    guardar(REGISTRO, registro)
+    print(f"📤 '{r['titulo']}' programado en {a.red} para {fecha_bonita(r['fecha'])}"
+          + ("  (✅ ya está en las 3 redes)" if r.get("subido") else ""))
+
+
+def enfrente(a):
+    """Pone al frente la pestaña de Chrome cuya dirección contiene el texto dado
+    (el selector de archivos solo se abre en la pestaña visible)."""
+    texto = a.texto.replace('"', '')
+    script = f'''
+tell application "Google Chrome"
+  repeat with w in windows
+    set i to 0
+    repeat with t in tabs of w
+      set i to i + 1
+      if URL of t contains "{texto}" then
+        set active tab index of w to i
+        set index of w to 1
+        activate
+        return URL of t
+      end if
+    end repeat
+  end repeat
+  error "No hay ninguna pestaña con {texto}"
+end tell'''
+    r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f"No pude traer la pestaña al frente: {r.stderr.strip()}")
+    print(f"Al frente: {r.stdout.strip()}")
+
+
+def elegir(a):
+    """Con el selector de archivos de Chrome abierto, escribe la ruta y lo acepta (como el usuario)."""
+    ruta = os.path.abspath(a.ruta)
+    if not os.path.exists(ruta):
+        sys.exit(f"No existe: {ruta}")
+    ruta_as = ruta.replace("\\", "\\\\").replace('"', '\\"')
+    script = f'''
+tell application "Google Chrome" to activate
+tell application "System Events" to tell process "Google Chrome"
+  set conSelector to missing value
+  repeat 40 times
+    repeat with w in windows
+      if (count of sheets of w) > 0 then set conSelector to w
+    end repeat
+    if conSelector is not missing value then exit repeat
+    delay 0.5
+  end repeat
+  if conSelector is missing value then error "No se abrió el selector de archivos"
+  perform action "AXRaise" of conSelector
+  delay 0.5
+  keystroke "g" using {{command down, shift down}}
+  delay 0.8
+  keystroke "{ruta_as}"
+  delay 0.8
+  key code 36
+  delay 1
+  key code 36
+end tell'''
+    r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
+    if r.returncode:
+        sys.exit("No pude controlar el selector de archivos. Activa la app de terminal (o Claude) en "
+                 "Ajustes del Sistema > Privacidad y seguridad > Accesibilidad. "
+                 f"({r.stderr.strip()})")
+    print(f"Elegido: {ruta}")
 
 
 def main():
@@ -399,6 +525,22 @@ def main():
     for red in ("tiktok", "instagram", "youtube", "facebook"):
         p.add_argument("--" + red, help="enlace del video en esa red")
     p.set_defaults(f=subido)
+    p = sub.add_parser("pendientes", help="/subir: videos con redes sin programar (JSON)")
+    p.add_argument("nombre", nargs="?")
+    p.add_argument("--dias", type=int, default=7)
+    p.set_defaults(f=pendientes)
+    p = sub.add_parser("programado", help="/subir: anota que ya está programado en una red")
+    p.add_argument("nombre")
+    p.add_argument("red")
+    p.add_argument("--enlace")
+    p.add_argument("--fecha", help='si se programó en otra fecha: "2026-12-03 07:00"')
+    p.set_defaults(f=programado)
+    p = sub.add_parser("enfrente", help="/subir: trae al frente la pestaña de Chrome con esa dirección")
+    p.add_argument("texto")
+    p.set_defaults(f=enfrente)
+    p = sub.add_parser("elegir", help="/subir: elige un archivo en el selector abierto de Chrome")
+    p.add_argument("ruta")
+    p.set_defaults(f=elegir)
     a = ap.parse_args()
     try:
         a.f(a)
