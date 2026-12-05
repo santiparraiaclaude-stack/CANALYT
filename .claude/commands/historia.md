@@ -13,7 +13,11 @@ plantilla: escenario nocturno, luces (`luz(...)`), piezas que brillan (`brillo=`
 
 ## 1. Guion (agente `investigador`)
 
-Pídele una historia con esta forma (segunda persona, presente, frases cortas):
+Pídele una historia con esta forma (segunda persona, presente, narración fluida):
+
+- **Pocos puntos.** Cada punto es una pausa de la voz y demasiados la hacen lenta.
+  Une las ideas con comas, «y», «pero», «cuando»: frases de 15 a 25 palabras, y deja
+  las frases cortas solo para el golpe de miedo (1 o 2 por parte). Nunca «…».
 
 - **Gancho (0–5 s):** una situación concreta y rara que pase *ahora*, con un detalle
   preciso ("Son las 3:17. Tu celular vibra: «No enciendas ninguna luz»").

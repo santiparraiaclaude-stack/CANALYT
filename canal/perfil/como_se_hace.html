@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:1080px;height:1080px;overflow:hidden}
+body{background:radial-gradient(circle at 50% 42%,#24467e 0%,#16305c 55%,#0f2448 100%);
+ font-family:"Avenir Next","Helvetica Neue",Arial,sans-serif;}
+svg{position:absolute;left:0;top:0}
+.t{position:absolute;left:0;right:0;text-align:center;color:#fff;font-weight:800;letter-spacing:6px}
+.t1{top:640px;font-size:118px;line-height:1}
+.t2{top:772px;font-size:118px;line-height:1}
+</style></head><body>
+<svg width="1080" height="1080" viewBox="0 0 1080 1080">
+ <defs>
+  <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#ffd23f"/><stop offset="1" stop-color="#f5a800"/>
+  </linearGradient>
+ </defs>
+ <!-- sombra -->
+ <ellipse cx="540" cy="575" rx="300" ry="26" fill="#0a1a36" opacity=".55"/>
+ <!-- ala -->
+ <path d="M220 540 Q540 500 860 540 Q880 548 868 562 Q540 590 212 562 Q200 548 220 540Z" fill="#f0a000"/>
+ <!-- cúpula -->
+ <path d="M290 540 Q290 270 540 260 Q790 270 790 540 Z" fill="url(#g)"/>
+ <!-- cresta central -->
+ <path d="M505 266 Q540 258 575 266 L582 540 L498 540 Z" fill="#ffe27a"/>
+ <!-- costillas -->
+ <path d="M395 300 Q370 420 372 540" stroke="#e89a00" stroke-width="14" fill="none" stroke-linecap="round"/>
+ <path d="M685 300 Q710 420 708 540" stroke="#e89a00" stroke-width="14" fill="none" stroke-linecap="round"/>
+ <!-- brillo -->
+ <path d="M340 430 Q350 330 440 292" stroke="#fff6c8" stroke-width="16" fill="none" stroke-linecap="round" opacity=".8"/>
+</svg>
+<div class="t t1">CÓMO</div>
+<div class="t t2">SE HACE</div>
+</body></html>

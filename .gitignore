@@ -8,3 +8,5 @@ sonidos/*
 modelos/*
 !modelos/LEEME.md
 !canal/estilos.json
+trabajo/
+.DS_Store

@@ -59,7 +59,7 @@ python3 creador/pipeline.py golden_gate --calidad alta --gpu
 ```
 
 Opciones: `--idiomas es en`, `--musica cancion.mp3`, `--sin-voz`.
-Los videos quedan en `salida/golden_gate/`.
+Los videos quedan en `salida/3d/golden_gate/`.
 
 ## 4. El agente `creador`
 
@@ -74,10 +74,10 @@ La forma normal de trabajar, desde Claude Code abierto en esta carpeta:
 1. `/video cómo se hace un túnel bajo el mar`: investiga, escribe el guion, anima
    la escena y te abre un **boceto** para revisarlo. Le dices qué cambiar.
 2. `/final`: cuando el boceto te gusta, hace el render en alta calidad y te deja
-   los títulos y hashtags en `salida/<nombre>/publicar.md`.
+   los títulos y hashtags en `salida/<3d o miedo>/<nombre>/publicar.md`.
 
 3. `/final` también pone el video en el **calendario** y te deja los textos listos
-   para copiar en `salida/<nombre>/publicar.md`. Tú lo subes ese día a cada red.
+   para copiar en `salida/<3d o miedo>/<nombre>/publicar.md`. Tú lo subes ese día a cada red.
 4. `/calendario`: qué toca subir y cuándo; dile "ya subí X" para marcarlo.
 5. `/analizar`: le pasas las estadísticas (números o capturas de cada red), saca
    qué funcionó y lo escribe en `canal/aprendizajes.md`, que los agentes leen antes
@@ -100,7 +100,7 @@ python3 creador/banco_sonidos.py
 
 Baja efectos reales y gratis (CC0) desde Openverse a `sonidos/`. A partir de ahí cada
 video los usa en vez de los sintetizados. Cada render deja también
-`salida/<nombre>/cues_es.json`: la lista de momentos con sonido, en el formato de la
+`salida/<3d o miedo>/<nombre>/cues_es.json`: la lista de momentos con sonido, en el formato de la
 skill **Real SFX**, por si quieres sonorizar con ella (`--sin-efectos` saca el video
 solo con voz para eso).
 

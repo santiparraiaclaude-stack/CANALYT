@@ -1,12 +1,13 @@
 ---
-description: Busca ideas nuevas de videos en tendencia y las guarda en ideas.md
-argument-hint: [cuántas, o un tema: "10", "túneles y metros"]
+description: Ideas nuevas de videos (pregunta si son de ingeniería o de miedo)
+argument-hint: [cuántas, o un tema]
 ---
 
-Pide al agente `investigador` ideas nuevas para el canal: **$ARGUMENTS**
-(si no se indica nada, 10 ideas variadas).
+Ahora las ideas van separadas:
 
-Debe leer `ideas.md` para no repetir, buscar en la web qué está en tendencia y añadir
-las nuevas a la sección "Pendientes". Después enseña al usuario la lista numerada
-(título y gancho en una línea cada una) y dile que puede hacer cualquiera con
-`/video <título>`.
+- `/ideas-ing` → ingeniería y construcción (canal «Cómo Se Hace»).
+- `/ideas-miedo` → historias de terror A/B (cuenta «Tú decides 3D»).
+
+Si por el tema **$ARGUMENTS** está claro cuál es, sigue las instrucciones de ese comando
+(`.claude/commands/ideas-ing.md` o `.claude/commands/ideas-miedo.md`). Si no, pregunta al
+usuario: «¿Ideas de ingeniería o de miedo?».

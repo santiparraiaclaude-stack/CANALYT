@@ -50,4 +50,13 @@ Historias interactivas de terror para `/historia`. Ya hechas: «12 minutos», «
 - «Notificación de la puerta» — El timbre inteligente avisa «movimiento detectado» y en el video se ve a alguien con tu misma ropa entrando. ¿Abres la app de las cámaras o llamas a la policía?
 - «Llamada de tu número» — Te llama tu propio número y una voz igual a la tuya dice: «No abras, ya estoy adentro». ¿Contestas otra vez o te encierras en el baño?
 - «El vecino de abajo» — Marta (la de «Puerta por puerta») te escribe a la mañana siguiente: «Gracias por salvarme». Tú no hiciste nada. ¿Le preguntas qué pasó o vas a su puerta?
-
+- «Mímico» — Juegas online con audio y tu amigo sigue hablando en el chat de voz, pero te acaba de escribir que se desconectó hace 10 minutos. ¿Le haces una pregunta que solo él sabría o te sales de la partida?
+- «Reglas del turno de noche» — Primer turno en una estación de servicio 24 h en mitad de la carretera; la hoja de reglas dice «si entra alguien sin reflejo en el cristal, no lo mires». Suena la campanita de la puerta. ¿Lo atiendes sin levantar la vista o te escondes en el almacén?
+- «Pijamada» — En la pijamada cuentas 5 sacos de dormir ocupados, pero solo invitaste a 4 amigas. ¿Enciendes la luz o despiertas en silencio a la de al lado?
+- «Escondite» — Jugando al escondite en casa de un amigo, alguien te susurra desde dentro del armario «aquí cabemos los dos», y a todos los demás ya los encontraron en el salón. ¿Abres el armario o corres al salón?
+- «Cancelación de ruido» — Con los audífonos puestos, la música se pausa sola y una voz te susurra: «No te los quites». ¿Te los quitas o sigues escuchando?
+- «Dos personas en casa» — A las 2:40 el altavoz inteligente se enciende solo y dice: «Hay dos personas en casa». Estás solo. ¿Le preguntas dónde está la otra o sales por la ventana?
+- «El repartidor» — La app dice que tu pedido lleva 20 minutos «en tu puerta», nadie toca el timbre y la mirilla está tapada desde fuera. ¿Abres la puerta o le escribes por el chat de la app?
+- «Un segundo tarde» — Mientras te lavas los dientes, tu reflejo termina cada gesto un segundo después que tú, y ahora sonríe antes. ¿Le sostienes la mirada o apagas la luz y sales?
+- «Megafonía» — Te quedas solo en el colegio después de clase y por la megafonía te llaman a dirección, pero el conserje te jura que ya no queda nadie en el edificio. ¿Vas a dirección o sales por la ventana del gimnasio?
+- «El atajo» — Vuelves a casa por el atajo del parque y una figura copia cada paso tuyo: si te paras, se para. ¿Corres hasta casa o te escondes en los juegos del parque?

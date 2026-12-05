@@ -26,7 +26,18 @@ un "sí"**. Solo para y pregunta en los casos de la sección "Cuándo parar".
    y dilo en el resumen. Si los argumentos dicen "ahora", publica en vez de programar.
 4. **Cuentas**: `cuentas` viene de `canal/cuentas.json` según la categoría (miedo = "Tú decides 3D",
    3d = "Cómo Se Hace"). Si falta la cuenta de una red, pregúntala una vez y guárdala en ese archivo.
-5. Navegador: carga las herramientas de Chrome (skill claude-in-chrome) y usa
+5. **Portada** (misma plantilla para todos los videos, con el título): por cada video,
+   - Si `textos_portada` es null, escríbelos en `publicar.json` → `"portada"`:
+     `linea1` (blanca, 1–3 palabras) y `linea2` (en color, 1–3 palabras): el gancho del título
+     en corto, en mayúsculas (p. ej. "NO CONTESTES" / "ÉL YA SABE", "¿CÓMO SE HACE" / "EL BURJ KHALIFA?");
+     `etiqueta`: "SERIE · PARTE N" en miedo, "CÓMO SE HACE" en 3d; `dato`: una hora, cifra o
+     número del video ("2:14 AM", "828 M") o "" si no hay; `pie`: en miedo, la decisión A/B como
+     pregunta corta ("¿TE ESCONDES O HUYES?"); en 3d, "" o una pregunta corta;
+     `segundo`: momento del video con la imagen más clara del protagonista o de la obra.
+   - Créala con `python3 creador/portada.py <nombre>` (deja `portada.jpg` junto al video).
+   - Mírala con Read antes de subir: textos legibles, nada cortado, imagen del centro clara.
+     Si algo falla, cambia los textos o `segundo` y repítelo.
+6. Navegador: carga las herramientas de Chrome (skill claude-in-chrome) y usa
    **"MacBook Air de Santiago"** (el Chrome del Mac). Si hay varios navegadores y ninguno elegido,
    usa `switch_browser` y dile que acepte la solicitud en el icono de Claude de Chrome.
    Abre una pestaña propia y ciérrala al terminar.
@@ -53,6 +64,8 @@ compárala con `cuentas`. **Si no coincide, no subas en esa red**: dile qué cue
 
 ### TikTok — `https://www.tiktok.com/tiktokstudio/upload`
 1. "Seleccionar vídeo" → `elegir` → espera "Cargado".
+   **Portada**: "Editar portada" → pestaña "Subir portada" → botón de subir → `elegir "<portada>"`
+   → "Confirmar". Comprueba en la vista previa que se ve la portada.
 2. Descripción: clic en el cuadro, `cmd+a`, Backspace y escribe `texto`.
 3. "Mostrar más" → interruptor **Contenido generado por IA** → en la ventana, **Activar**.
 4. "Cuándo publicar" → **Programación** → si pregunta "¿Permitir que el vídeo se guarde…?",
@@ -70,10 +83,13 @@ compárala con `cuentas`. **Si no coincide, no subas en esa red**: dile qué cue
 2. "Crear" → "Subir vídeos" (o "Subir vídeos" del panel) → "Seleccionar archivos" → `elegir`.
 3. Título: `cmd+a`, Backspace, escribe `titulo_youtube`. Descripción: `texto`.
 4. "¿Es un vídeo creado para niños?": **No, no está creado para niños**.
-5. **Mostrar configuración avanzada** → "Uso de IA": **Sí, se ha usado IA**.
-6. "Siguiente" 3 veces hasta **Visibilidad** → despliega **Programar** → fecha en el calendario,
+5. **Miniatura**: si en "Miniatura" hay "Subir archivo/miniatura", úsalo → `elegir "<portada>"`.
+   YouTube a veces no deja poner miniatura propia a los Shorts desde el ordenador (solo elegir un
+   fotograma): en ese caso sigue y dilo en el resumen (se puede cambiar desde la app de YouTube).
+6. **Mostrar configuración avanzada** → "Uso de IA": **Sí, se ha usado IA**.
+7. "Siguiente" 3 veces hasta **Visibilidad** → despliega **Programar** → fecha en el calendario,
    hora en la lista (busca la opción con `find`, p. ej. "option 7:00") y zona **Hora local (GMT-0500)**.
-7. **Programar**. La ventana "Se ha programado la publicación del vídeo" es la confirmación: copia el
+8. **Programar**. La ventana "Se ha programado la publicación del vídeo" es la confirmación: copia el
    enlace del Short y ejecuta
    `python3 creador/publicar.py programado <nombre> youtube --enlace <enlace>`
 
@@ -82,17 +98,19 @@ compárala con `cuentas`. **Si no coincide, no subas en esa red**: dile qué cue
    (la contraseña la pone él).
 2. "Share to" debe ser la cuenta de Instagram correcta (sin Facebook salvo que el usuario lo pida).
 3. "Add Video" → `elegir` → confirma que el archivo es `video_es_alta.mp4`.
-4. Caption: `texto`. Espera a que la revisión de copyright diga "Your reel is safe to publish".
-5. "Next" → "Next" → en Share, **Schedule** → fecha, y en la hora pulsa el segmento de la hora,
+4. **Portada**: en "Thumbnail"/"Cover" (Miniatura) → "Upload image"/"Subir imagen" →
+   `elegir "<portada>"`. Comprueba que se ve la portada.
+5. Caption: `texto`. Espera a que la revisión de copyright diga "Your reel is safe to publish".
+6. "Next" → "Next" → en Share, **Schedule** → fecha, y en la hora pulsa el segmento de la hora,
    escribe por ejemplo `0700AM`, luego el segmento de minutos y escribe `00`. Comprueba con zoom.
-6. **Schedule**. Verifica en `https://business.facebook.com/latest/posts/scheduled_posts`
+7. **Schedule**. Verifica en `https://business.facebook.com/latest/posts/scheduled_posts`
    (get_page_text) que sale el reel con la fecha. Entonces:
    `python3 creador/publicar.py programado <nombre> instagram`
    (Meta Business Suite no tiene etiqueta de IA: dilo en el resumen.)
 
 ## 3. Al terminar
 
-- Resumen corto en tabla: video, red, cuenta, fecha y hora, estado (✅ programado / ⏭️ saltado y por qué).
+- Resumen corto en tabla: video, red, cuenta, fecha y hora, portada (✅ / ❌), estado (✅ programado / ⏭️ saltado y por qué).
 - Dale el `comentario` para que lo fije cuando salga el video.
 - `python3 creador/publicar.py calendario` y commit + push de `canal/publicaciones.json` (y
   `canal/cuentas.json` si cambió), solo esos archivos.

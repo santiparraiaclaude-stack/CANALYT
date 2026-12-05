@@ -5,7 +5,7 @@
     python3 creador/pipeline.py golden_gate --calidad alta --gpu
     python3 creador/pipeline.py golden_gate --idiomas es en --musica musica.mp3
 
-Resultado: salida/<estructura>/video_<idioma>_<calidad>.mp4
+Resultado: salida/<3d o miedo>/<estructura>/video_<idioma>_<calidad>.mp4
 
 Si solo cambias la música o los sonidos, no se vuelve a renderizar: las
 imágenes se reutilizan mientras no cambien el guion, la voz ni la escena.
@@ -27,6 +27,7 @@ import guion  # noqa: E402
 import montar  # noqa: E402
 import sonido  # noqa: E402
 import voz  # noqa: E402
+from rutas import carpeta_salida  # noqa: E402
 
 FPS = {"boceto": 12, "baja": 24, "media": 30, "alta": 30}
 PAUSA = 0.35          # respiro tras cada frase
@@ -82,7 +83,8 @@ def huella_render(ruta_est, lt, calidad):
 TIPOS_REAL_SFX = {"golpe": ("hit", 0.8), "pop": ("pop", 0.7), "subida": ("whoosh", 0.5),
                   "paso": ("wipe", 0.9), "splash": ("water", 1.0), "crash": ("hit", 1.2),
                   "alerta": ("error", 0.8), "tada": ("success", 1.0), "latido": ("thump", 0.8),
-                  "goteo": ("water", 0.6), "susurro": ("ambience", 0.7), "estatica": ("glitch", 0.7)}
+                  "goteo": ("water", 0.6), "susurro": ("ambience", 0.7), "estatica": ("glitch", 0.7),
+                  "alarma": ("error", 1.0)}
 
 
 def escribir_cues(sonidos, ruta):
@@ -121,9 +123,15 @@ def main():
         os.environ["ELEVENLABS_API_KEY"] = ""
 
     est, ruta_est = cargar(a.estructura)
+    voz_propia = getattr(est, "VOZ", None)       # VOZ = "id" o {"es": "id", "en": "id"} en la estructura
+    if voz_propia:
+        for idi in a.idiomas:
+            vid = voz_propia if isinstance(voz_propia, str) else voz_propia.get(idi)
+            if vid:
+                os.environ[f"ELEVENLABS_VOZ_{idi.upper()}"] = vid
     estilo = elegir_estilo(a.estilo, est)
     print(f"[creador] Estilo visual: {estilo}")
-    out = os.path.join(RAIZ, "salida", a.estructura)
+    out = carpeta_salida(a.estructura)
     os.makedirs(out, exist_ok=True)
     if not voz.hay_clave():
         print("[creador] Sin clave de ElevenLabs: el video saldrá sin narración.")
@@ -135,7 +143,15 @@ def main():
         for i, texto in enumerate(textos):
             if voz.hay_clave():
                 print(f"[creador] Voz {idioma} {i + 1}/{len(textos)}")
-            mp3, dur, palabras = voz.generar(texto, idioma, os.path.join(out, "voz"))
+            if getattr(est, "VOZ_NATURAL", False):
+                # cada frase con su tono y oyendo la anterior y la siguiente (entonación seguida)
+                hablado = lambda x: x if x and x.strip(" .…") else None
+                mp3, dur, palabras = voz.generar(
+                    texto, idioma, os.path.join(out, "voz"), tono=est.ESCENAS[i].get("tono"),
+                    previo=hablado(textos[i - 1]) if i else None,
+                    siguiente=hablado(textos[i + 1]) if i + 1 < len(textos) else None)
+            else:
+                mp3, dur, palabras = voz.generar(texto, idioma, os.path.join(out, "voz"))
             dur = max(DUR_MINIMA, dur + voz.DESFASE + PAUSA)
             if est.ESCENAS[i].get("final"):
                 dur = max(dur, 5.0)

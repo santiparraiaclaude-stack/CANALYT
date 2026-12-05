@@ -46,6 +46,13 @@ TIPOS = {
     "goteo":    (["water drip", "faucet drip", "drop of water"], 0.1, 3.0),
     "susurro":  (["whisper", "creepy whisper"], 0.5, 6.0),
     "estatica": (["radio static", "tv static noise"], 0.4, 5.0),
+    # historias (asesino en el edificio)
+    "grito":    (["woman scream", "scream horror", "man scream", "distant scream"], 0.4, 5.0),
+    "disparo":  (["gunshot", "pistol shot", "gun shot single"], 0.15, 3.0),
+    "tono":     (["phone ringtone", "cell phone ringing", "mobile phone ring"], 1.0, 12.0),
+    "toc":      (["door knock", "knocking on door", "knock knock"], 0.2, 4.0),
+    # escalera de incendios (puerta por puerta, parte 2)
+    "cruje":    (["metal creak", "metal stairs footstep", "fire escape creak", "creaking metal"], 0.3, 5.0),
 }
 
 

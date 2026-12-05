@@ -52,7 +52,7 @@ def planificar(est, lt, idioma):
     plan = {"piezas": [], "acciones": [], "camara": [], "palabras": [], "opciones": [],
             "ambiente": getattr(est, "AMBIENTE", None),
             "avisos": [], "etiquetas": [], "sonidos": [], "confeti": None,
-            "titulo": None, "total": total}
+            "titulo": None, "cierre": None, "total": total}
 
     for p in est.ESCENARIO:
         plan["piezas"].append({"p": p, "t": None})
@@ -141,8 +141,14 @@ def planificar(est, lt, idioma):
 
         if esc.get("opciones"):
             f0 = esc.get("opciones_t", 0.2)
-            plan["opciones"].append({"items": esc["opciones"][idioma], "t0": T + D * f0, "t1": T + D + 0.6})
+            items = esc["opciones"][idioma]
+            plan["opciones"].append({"items": items, "t0": T + D * f0, "t1": T + D + 0.6,
+                                     "resaltar": resaltes(items, seg.get("palabras", []), T)})
             plan["sonidos"].append({"tipo": "golpe", "t": T + D * f0})
+
+        if esc.get("cierre"):
+            f0 = esc.get("cierre_t", 0.0)
+            plan["cierre"] = {"texto": esc["cierre"][idioma], "t0": T + D * f0, "t1": T + D + 0.6}
 
         if esc.get("final") and esc.get("celebrar", True):
             plan["confeti"] = {"t": T + 0.15, "centro": esc.get("confeti", pose["centro"]),
@@ -156,6 +162,55 @@ def planificar(est, lt, idioma):
             a["t1"] = b["t0"]
     plan["sonidos"].sort(key=lambda s: s["t"])
     return plan
+
+
+def _crudo(p):
+    return (p[3] if len(p) > 3 else p[0]).strip()
+
+
+def _resaltes_preguntas(items, palabras, T):
+    """Opciones leídas como preguntas ("¿Qué haces? ¿Te escondes…? ¿O sales…?"): cada
+    opción es una de las preguntas que siguen a "¿Qué haces?", en orden."""
+    inicios = [k for k, p in enumerate(palabras) if _crudo(p).startswith("¿")]
+    if inicios and _crudo(palabras[inicios[0]]).lower().startswith("¿qué"):
+        inicios = inicios[1:]
+    out = []
+    for i, _ in enumerate(items):
+        if i >= len(inicios):
+            out.append(None)
+            continue
+        k, fin = inicios[i], palabras[inicios[i]][2]
+        for m in range(k, len(palabras)):
+            fin = palabras[m][2]
+            if _crudo(palabras[m])[-1:] in ".?!":
+                break
+        out.append((T + palabras[k][1], T + fin + 0.15))
+    return out
+
+
+def resaltes(items, palabras, T):
+    """Cuándo la voz lee cada opción: desde su letra ("A:") hasta el final de esa frase.
+    Si la voz no dice "A:" / "B:", las opciones son las preguntas tras "¿Qué haces?"."""
+    if not any(_crudo(p).rstrip(":)").upper() in ("A", "B") and _crudo(p)[-1:] in ":)"
+               for p in palabras):
+        return _resaltes_preguntas(items, palabras, T)
+    out, j = [], 0
+    for item in items:
+        letra = item.strip()[:1].upper()
+        ventana = None
+        for k in range(j, len(palabras)):
+            crudo = _crudo(palabras[k])
+            if crudo.strip(" .:)-,¿?¡!").upper() == letra:
+                fin = palabras[k][2]
+                for m in range(k + 1, len(palabras)):
+                    c = (palabras[m][3] if len(palabras[m]) > 3 else palabras[m][0]).strip()
+                    fin = palabras[m][2]
+                    if c[-1:] in ".?!":
+                        break
+                ventana, j = (T + palabras[k][1], T + fin + 0.15), k + 1
+                break
+        out.append(ventana)
+    return out
 
 
 def textos_de(est, idioma):

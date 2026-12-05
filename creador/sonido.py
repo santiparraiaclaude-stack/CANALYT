@@ -18,7 +18,7 @@ import wave
 BANCO = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sonidos")
 LARGO_MAX = {"golpe": 1.2, "pop": 0.5, "subida": 0.9, "paso": 1.4, "splash": 2.5,
              "crash": 2.5, "alerta": 1.2, "tada": 3.0, "latido": 3.0, "goteo": 0.8,
-             "susurro": 3.0, "estatica": 2.0, "ambiente": 60.0}
+             "susurro": 3.0, "estatica": 2.0, "alarma": 4.0, "ambiente": 60.0, "cruje": 1.0}
 _cache = {}
 
 
@@ -57,7 +57,7 @@ FREC = 44100
 ESPERA = {"golpe": 0.07, "pop": 0.05, "subida": 0.09}   # separación mínima entre iguales
 VOLUMEN = {"golpe": 0.50, "pop": 0.22, "subida": 0.16, "paso": 0.30, "splash": 0.45,
            "crash": 0.60, "alerta": 0.30, "tada": 0.40, "latido": 0.55, "goteo": 0.30,
-           "susurro": 0.35, "estatica": 0.30, "ambiente": 0.22}
+           "susurro": 0.35, "estatica": 0.30, "alarma": 0.30, "ambiente": 0.22}
 
 
 def _golpe(rnd):
@@ -110,6 +110,20 @@ def _crash(rnd):
     r = _ruido(rnd, 0.5, 0.5, 0.1, lambda x: math.exp(-x * 7) * 1.5)
     g = _golpe(rnd)
     return [a + (g[i] if i < len(g) else 0.0) for i, a in enumerate(r)]
+
+
+def _alarma(rnd):
+    """Alarma de emergencia del celular (tono de alerta pública: 853 + 960 Hz a la vez),
+    en tres pitidos largos: 1 s, pausa, 1 s, pausa, 1 s."""
+    out = []
+    for k, (dur, pausa) in enumerate(((1.0, 0.22), (1.0, 0.22), (1.0, 0.0))):
+        n = int(dur * FREC)
+        for i in range(n):
+            t = i / FREC
+            v = 0.5 * math.sin(2 * math.pi * 853 * t) + 0.5 * math.sin(2 * math.pi * 960 * t)
+            out.append(v * min(1, i / 300) * min(1, (n - i) / 600))
+        out += [0.0] * int(pausa * FREC)
+    return out
 
 
 def _alerta(rnd):
@@ -183,11 +197,11 @@ def _ambiente(rnd):
 # Las grabaciones vienen normalizadas a pico 1: se ajustan para que suenen parecido
 REAL_GANANCIA = {"golpe": 0.55, "pop": 0.5, "subida": 0.45, "paso": 0.45, "splash": 0.4,
                  "crash": 0.4, "alerta": 0.4, "tada": 0.5, "latido": 0.6, "goteo": 0.5,
-                 "susurro": 0.5, "estatica": 0.4, "ambiente": 0.5}
+                 "susurro": 0.5, "estatica": 0.4, "alarma": 0.5, "ambiente": 0.5}
 
 GENERADORES = {"golpe": _golpe, "pop": _pop, "subida": _subida, "paso": _paso,
                "splash": _splash, "crash": _crash, "alerta": _alerta, "tada": _tada,
-               "latido": _latido, "goteo": _goteo, "susurro": _susurro, "estatica": _estatica,
+               "latido": _latido, "goteo": _goteo, "susurro": _susurro, "estatica": _estatica, "alarma": _alarma,
                "ambiente": _ambiente}
 
 

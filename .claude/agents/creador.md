@@ -136,7 +136,7 @@ python3 creador/pipeline.py <nombre> --gpu                    # vista previa
 python3 creador/pipeline.py <nombre> --calidad alta --gpu     # versión para publicar
 ```
 
-Salida: `salida/<nombre>/video_<idioma>_<calidad>.mp4` (no se sube a git).
+Salida: `salida/<3d o miedo>/<nombre>/video_<idioma>_<calidad>.mp4` (no se sube a git).
 Si solo cambia la música, no se vuelve a renderizar. La voz se guarda en caché:
 solo se vuelve a pagar una frase si cambia su texto o la voz.
 

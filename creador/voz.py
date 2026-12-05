@@ -74,6 +74,29 @@ def ajustes_voz(velocidad):
             "use_speaker_boost": True, "speed": velocidad}
 
 
+# Tono de cada escena ("tono" en la estructura): misma voz, distinta expresión.
+# stability baja = la entonación sube y baja más; style alto = más dramático; vel = cambio de velocidad.
+TONOS = {
+    "neutro":      {"stability": 0.45, "style": 0.35, "vel": 0.0},
+    "urgente":     {"stability": 0.28, "style": 0.65, "vel": +0.06},
+    "susurro":     {"stability": 0.5,  "style": 0.3,  "vel": -0.1},
+    "tenso":       {"stability": 0.35, "style": 0.55, "vel": -0.04},
+    "miedo":       {"stability": 0.25, "style": 0.7,  "vel": 0.0},
+    "desesperado": {"stability": 0.22, "style": 0.75, "vel": +0.08},
+    "intriga":     {"stability": 0.4,  "style": 0.6,  "vel": -0.1},
+    "pregunta":    {"stability": 0.35, "style": 0.5,  "vel": -0.03},
+}
+
+
+def _ajustes_con_tono(velocidad, tono):
+    aj = ajustes_voz(velocidad)
+    t = TONOS.get(tono or "")
+    if t:
+        aj = dict(aj, stability=t["stability"], style=t["style"],
+                  speed=round(min(1.2, max(0.7, aj["speed"] + t["vel"])), 3))
+    return aj
+
+
 def duracion_audio(ruta):
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
@@ -123,24 +146,33 @@ def estimar(texto, velocidad=1.08):
     return dur, out
 
 
-def generar(texto, idioma, carpeta):
+def generar(texto, idioma, carpeta, tono=None, previo=None, siguiente=None):
     """Devuelve (ruta_mp3 o None, duración, palabras) para una frase.
 
     palabras = [[texto_en_pantalla, inicio, fin], ...] en segundos desde el
     principio del segmento. Se guarda en caché: solo se vuelve a pagar si
     cambia el texto, la voz, el modelo o la velocidad.
+
+    Opcional (videos con VOZ_NATURAL = True): `tono` (ver TONOS) cambia la expresión, y
+    `previo` / `siguiente` (las frases de al lado) hacen que la entonación siga el hilo en vez
+    de empezar de cero en cada frase.
     """
     cfg = config(idioma)
     if not hay_clave():
         dur, pal = estimar(texto, cfg["velocidad"])
     else:
-        huella = hashlib.sha1(json.dumps([texto, cfg], sort_keys=True).encode()).hexdigest()[:12]
+        extra = [tono, previo, siguiente] if (tono or previo or siguiente) else []
+        huella = hashlib.sha1(json.dumps([texto, cfg] + extra, sort_keys=True).encode()).hexdigest()[:12]
         mp3 = os.path.join(carpeta, f"{idioma}_{huella}.mp3")
         meta = mp3[:-4] + ".json"
         if not (os.path.exists(mp3) and os.path.exists(meta)):
             os.makedirs(carpeta, exist_ok=True)
             cuerpo = {"text": texto, "model_id": cfg["modelo"],
-                      "voice_settings": ajustes_voz(cfg["velocidad"])}
+                      "voice_settings": _ajustes_con_tono(cfg["velocidad"], tono)}
+            if previo:
+                cuerpo["previous_text"] = previo
+            if siguiente:
+                cuerpo["next_text"] = siguiente
             r = pedir(f"/text-to-speech/{cfg['voz']}/with-timestamps?output_format=mp3_44100_128", cuerpo)
             with open(mp3, "wb") as f:
                 f.write(base64.b64decode(r["audio_base64"]))

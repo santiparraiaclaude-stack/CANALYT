@@ -24,7 +24,7 @@ Según lo que pida:
    propón lo más parecido.
 4. **Enséñaselo:** renderiza una imagen de prueba con un video existente, por ejemplo
    `python3 creador/pipeline.py golden_gate --sin-voz --estilo <nombre> --ver 60`, y
-   ábrela con `open salida/golden_gate/frames_baja_es/ver_060.00.png`. Pregunta si le
+   ábrela con `open salida/3d/golden_gate/frames_baja_es/ver_060.00.png`. Pregunta si le
    gusta y ajusta hasta que diga que sí.
 5. **Confirma en una línea** qué quedó: qué estilo usa cada tema y cuál es el de
    por defecto. Recuérdale que los videos ya renderizados no cambian; los nuevos sí.

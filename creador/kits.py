@@ -190,13 +190,41 @@ def sotano(centro=(0, 0, -3), ancho=6.0, fondo=6.0, alto=2.4, escotilla=True, ru
     L.append(luz((x0, y0, z0 + h - 0.55), (1.0, 0.72, 0.42), 9, 0.1, "ninguna", id="bombilla"))
     puntos = {"caldera": (cx, cy, z0 + 0.9), "escalera": (x0 - w / 2 + 0.6, y0 - d / 2 + 1.2, z0 + 1.2),
               "centro": (x0, y0, z0 + 1.2)}
-    if escotilla:                                             # escotilla entreabierta con luz roja
+    if escotilla:                                             # escotilla abierta con luz roja
         ex, ey = cx - 1.4, cy - 0.3
-        L.append(cubo((ex, ey, z0 + 0.01), (1.0, 1.0, 0.02), "negro", "ninguna"))
-        L.append(cubo((ex, ey, z0 + 0.02), (0.9, 0.9, 0.01), "ventana_roja", "ninguna", brillo=2))
-        L.append(cubo((ex + 0.35, ey, z0 + 0.42), (0.9, 0.08, 0.85), "acero", "ninguna", (0, -60, 0),
-                      id="tapa", pivote=(ex - 0.1, ey, z0)))
-        L.append(luz((ex, ey, z0 + 0.3), (1.0, 0.1, 0.05), 10, 0.3, "ninguna", id="luz_escotilla"))
+        lado, marco = 0.9, 0.09
+        # marco de acero un poco elevado alrededor del hueco
+        for dx, dy, sx, sy in ((0, lado / 2 + marco / 2, lado + 2 * marco, marco),
+                               (0, -lado / 2 - marco / 2, lado + 2 * marco, marco),
+                               (lado / 2 + marco / 2, 0, marco, lado),
+                               (-lado / 2 - marco / 2, 0, marco, lado)):
+            L.append(cubo((ex + dx, ey + dy, z0 + 0.03), (sx, sy, 0.06), "acero", "ninguna"))
+        # el hueco: oscuro en los bordes y rojo en el fondo (da sensación de profundidad)
+        L.append(cubo((ex, ey, z0 + 0.004), (lado, lado, 0.008), "negro", "ninguna"))
+        L.append(cubo((ex, ey, z0 + 0.008), (lado * 0.62, lado * 0.62, 0.006), "ventana_roja", "ninguna",
+                      brillo=1.6))
+        # la escalera que baja: barandillas que asoman y peldaños dentro del hueco
+        for sx in (-0.22, 0.22):
+            L.append(_cil((ex + sx, ey - lado / 2 + 0.08, z0), 0.025, 0.5, "acero"))
+            L.append(cubo((ex + sx, ey - lado / 2 + 0.16, z0 + 0.5), (0.05, 0.2, 0.05), "acero", "ninguna"))
+        for k in range(3):
+            L.append(cubo((ex, ey - lado / 2 + 0.08, z0 + 0.012 + k * 0.002), (0.44 - k * 0.06, 0.04, 0.01),
+                          "acero", "ninguna"))
+        # la tapa: una losa de acero gruesa con bisagra en el lado de atrás (+Y), abierta 100°
+        # y un volante en la cara de dentro, que mira a la cámara
+        th = math.radians(100)
+        bis = (ex, ey + lado / 2 + marco, z0 + 0.06)
+        cen = (ex, bis[1] + 0.47 * math.cos(math.pi - th), bis[2] + 0.47 * math.sin(th))
+        n_dentro = (0, -math.sin(th), -math.cos(th))         # normal de la cara interior
+        tapa = [cubo(cen, (lado + 0.1, lado + 0.04, 0.07), "acero", "ninguna", (-100, 0, 0))]
+        rueda = (cen[0], cen[1] + n_dentro[1] * 0.055, cen[2] + n_dentro[2] * 0.055)
+        tapa.append(cilindro((rueda[0], rueda[1], rueda[2]), 0.17, 0.035, "negro", "ninguna", (-100, 0, 0)))
+        tapa.append(cilindro((rueda[0], rueda[1] + n_dentro[1] * 0.02, rueda[2] + n_dentro[2] * 0.02), 0.05, 0.05,
+                              "acero", "ninguna", (-100, 0, 0)))
+        for pieza in tapa:
+            pieza["id"], pieza["pivote"] = "tapa", list(bis)
+        L += tapa
+        L.append(luz((ex, ey, z0 + 0.25), (1.0, 0.12, 0.05), 14, 0.3, "ninguna", id="luz_escotilla"))
         puntos["escotilla"] = (ex, ey, z0)
     if rumbo:
         _rotar(L, centro, rumbo)
@@ -261,7 +289,7 @@ def calle(y0=0, largo=90, ancho_via=7.0, tipo="suburbana", casas_por_lado=7, aut
                     else:
                         L.append(cubo((fx, yy + j * 2.8, 0.55), (0.08, 2.2, 0.8), "blanco", "ninguna"))
             if arboles and rnd.random() < 0.7:
-                t = _uno(rnd, ["tree"], preferidos or ("nature", "suburban"))
+                t = _uno(rnd, ["tree"], ("nature", "suburban"), excluir=("palm",))
                 pos = (lado * (ancho_via / 2 + 4.5), yy + paso / 2, 0.1)
                 L += ([modelo(t, pos, alto=rnd.uniform(4, 6.5), rumbo=rnd.uniform(0, 360), anim="ninguna")]
                       if t else arbol(pos, rnd.uniform(1.6, 2.4)))
@@ -273,20 +301,39 @@ def calle(y0=0, largo=90, ancho_via=7.0, tipo="suburbana", casas_por_lado=7, aut
                 L.append(cubo((fx - lado * 0.4, yy, 4.6), (0.9, 0.25, 0.15), "farol", "ninguna", brillo=6))
                 L.append(luz((fx - lado * 0.5, yy, 4.4), (1.0, 0.72, 0.42), 160, 0.3, "ninguna",
                              id=f"farola_{yy}_{lado}"))
-    modelos_auto = (buscar(["sedan", "suv", "hatchback", "van", "taxi", "car"], preferidos,
-                           excluir=("police", "wheel", "card", "carpet", "cart")) if preferidos else [])
-    modelos_auto = modelos_auto or (buscar(["sedan", "suv", "hatchback", "van", "taxi"], ("car",),
-                                           excluir=("police", "wheel"))
-                    or buscar(["sedan", "suv", "hatchback", "taxi", "car"], None,
-                              excluir=("police", "wheel", "card", "carpet", "cart")))
+    # detalles de calle (KayKit y Downtown MegaKit): hidrantes, basureros y alcantarillas
+    hidrante = _uno(rnd, ["firehydrant"], ("kaykit",))
+    basurero = _uno(rnd, ["dumpster"], ("kaykit",))
+    tapa = _uno(rnd, ["prop-manholecover"], ("megakit",))
+    for yy in range(int(y0 - largo / 2 + 10), int(y0 + largo / 2 - 4), 22):
+        for lado in (-1, 1):
+            fx = lado * (ancho_via / 2 + 1.5)
+            if hidrante:
+                L.append(modelo(hidrante, (fx, yy + lado * 3, 0.16), alto=0.75, rumbo=rnd.uniform(0, 360),
+                                anim="ninguna"))
+            if basurero:
+                L.append(modelo(basurero, (fx + lado * 0.1, yy + 7 + lado * 2, 0.16), largo=1.6,
+                                rumbo=90, anim="ninguna"))
+        if tapa:
+            L.append(modelo(tapa, (rnd.choice((-1.6, 1.6)), yy + 11, 0.0), largo=0.9, anim="ninguna"))
+    # autos estacionados junto a la acera, paralelos a la calle (los modelos de Kenney ya
+    # vienen largos en Y: rumbo 0 o 180) y separados para que no se monten uno encima de otro.
+    # Dejan libre el centro de la calle (|x| < 1.2) para autos que pasan.
+    modelos_auto = buscar(["sedan", "suv", "hatchback", "van", "taxi"], ("car",), excluir=("police",))
+    ocupados = {-1: [], 1: []}
     for n in range(autos):
-        lado = rnd.choice((-1, 1))
-        # estacionados junto a la acera, en fila, sin pisarse
-        pos = (lado * (ancho_via / 2 - 1.2), y0 - largo / 2 + 6 + (largo - 12) * (n + rnd.uniform(0.1, 0.6)) / autos,
-               0)
-        if modelos_auto:   # los modelos importados ya miran a lo largo de Y
-            L.append(modelo(rnd.choice(modelos_auto), pos, largo=4.3,
-                            rumbo=giro_autos + (0 if lado > 0 else 180), anim="ninguna"))
+        for _ in range(40):
+            lado = rnd.choice((-1, 1))
+            yy = y0 + rnd.uniform(-largo / 2 + 4, largo / 2 - 4)
+            if all(abs(yy - o) > 7 for o in ocupados[lado]):
+                break
+        else:
+            continue
+        ocupados[lado].append(yy)
+        pos = (lado * (ancho_via / 2 - 1.2), yy, 0)
+        if modelos_auto:
+            L.append(modelo(rnd.choice(modelos_auto), pos, largo=3.9, rumbo=rnd.choice((0, 180)),
+                            anim="ninguna"))
         else:
             L += auto(pos, rnd.choice(["rojo", "azul", "blanco", "negro"]), 90, "ninguna", escala=3.6)
     return L, {"casas": casas, "inicio": (0, y0 - largo / 2, 1.6), "fin": (0, y0 + largo / 2, 1.6)}
@@ -302,18 +349,13 @@ def horizonte(centro=(0, 0, 0), radio=85, n=40, alto=(18, 60), semilla=4):
         r = radio * rnd.uniform(0.9, 1.2)
         x, y = centro[0] + r * math.cos(a), centro[1] + r * math.sin(a)
         h = rnd.uniform(*alto)
-        anchura = rnd.uniform(10, 18)
-        giro = (0, 0, math.degrees(a))
-        L.append(cubo((x, y, h / 2), (anchura, anchura, h), "fachada", "ninguna", giro))
-        fx, fy = x - math.cos(a) * (anchura / 2 + 0.05), y - math.sin(a) * (anchura / 2 + 0.05)
-        tx, ty = -math.sin(a), math.cos(a)                     # dirección a lo ancho de la fachada
-        columnas = int(anchura // 3)
-        for fila in range(int((h - 4) // 3.5)):
-            for c in range(columnas):
-                if rnd.random() > 0.28:
-                    continue
-                off = (c - (columnas - 1) / 2) * 3
-                L.append(cubo((fx + tx * off, fy + ty * off, 3 + fila * 3.5), (0.15, 1.6, 1.8),
-                              rnd.choice(["ventana_calida", "ventana_calida", "ventana_roja"]), "ninguna",
-                              giro, brillo=2.2))
+        anchura = rnd.uniform(10, 20)
+        L.append(cubo((x, y, h / 2), (anchura, anchura, h), "azul_osc", "ninguna", (0, 0, math.degrees(a)),
+                      brillo=0.08))
+        for j in range(rnd.randint(2, 7)):
+            vz = rnd.uniform(3, h - 3)
+            L.append(cubo((x - math.cos(a) * anchura / 2, y - math.sin(a) * anchura / 2, vz),
+                          (0.2, anchura * rnd.uniform(0.2, 0.6), 1.4),
+                          rnd.choice(["ventana_calida", "ventana_roja", "ventana_calida"]), "ninguna",
+                          (0, 0, math.degrees(a)), brillo=3))
     return L, {}

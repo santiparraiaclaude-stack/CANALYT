@@ -2,8 +2,8 @@
 
     blender -b --factory-startup -P creador/blender_construir.py -- \
         --estructura creador/estructuras/golden_gate.py \
-        --linea-tiempo salida/golden_gate/linea_tiempo_es.json \
-        --salida salida/golden_gate/frames_baja_es --calidad baja
+        --linea-tiempo salida/3d/golden_gate/linea_tiempo_es.json \
+        --salida salida/3d/golden_gate/frames_baja_es --calidad baja
 
 Opciones: --gpu, --ver 2.5,10,31 (solo imágenes sueltas en esos segundos),
 --guardar-blend (deja escena.blend para abrirla y retocarla a mano).
@@ -620,6 +620,8 @@ def caja_plana(ancho, alto, rgb, padre, pos, nombre="txt_caja"):
 def subtitulos_karaoke(cam, plan, px, y_de, conf):
     """La frase completa en gris; la palabra que suena, en blanco dentro de un recuadro."""
     gris = tuple(conf.get("color_frase", (0.62, 0.66, 0.72)))
+    recuadro = conf.get("recuadro", True)            # False: la palabra que suena solo cambia de color
+    activa_rgb = tuple(conf.get("color_palabra", BLANCO))
     tam = conf.get("tam", 66) * px
     ancho_max = 880 * px
     por_frase = conf.get("palabras_por_frase", 4)
@@ -668,10 +670,12 @@ def subtitulos_karaoke(cam, plan, px, y_de, conf):
                         visible_entre(o, fr(t0), fr(t1))
                     sig = linea[i + 1][0]["t0"] if i + 1 < len(linea) else w["t1"] + 0.15
                     w0, w1 = fr(w["t0"]), max(fr(w["t0"]) + 2, fr(min(sig, t1)))
-                    activa = texto_doble(w["palabra"], tam, BLANCO, cam, (cx, y, -0.999), grosor=0.05)
-                    marco = caja_plana(a + tam * 0.45, tam * 1.15, (1, 1, 1), cam, (cx, y + tam * 0.02, -1.001))
-                    interior = caja_plana(a + tam * 0.33, tam * 1.03, (0.03, 0.04, 0.07), cam, (cx, y + tam * 0.02, -1.0005))
-                    for o in activa + [marco, interior]:
+                    activa = texto_doble(w["palabra"], tam, activa_rgb, cam, (cx, y, -0.999), grosor=0.05)
+                    if recuadro:
+                        activa += [caja_plana(a + tam * 0.45, tam * 1.15, (1, 1, 1), cam, (cx, y + tam * 0.02, -1.001)),
+                                   caja_plana(a + tam * 0.33, tam * 1.03, (0.03, 0.04, 0.07), cam,
+                                              (cx, y + tam * 0.02, -1.0005))]
+                    for o in activa:
                         visible_entre(o, w0, w1)
                     x += a + espacio
 
@@ -699,6 +703,14 @@ def textos_en_camara(cam, plan, lente, conf=None):
                                (0, y, -1.0015), "aviso_op")
             txt = texto_doble(item, 58 * px, BLANCO, cam, (0, y - 10 * px, -0.999), ancho=800 * px, grosor=0.04)
             pop([caja, borde] + txt, f0, fr(op["t1"]))
+            ventanas = op.get("resaltar") or []
+            if k < len(ventanas) and ventanas[k]:     # se ilumina mientras la voz lee esta opción
+                r0, r1 = ventanas[k]
+                azul = tuple(conf.get("color_resaltar", (0.15, 0.5, 1.0)))
+                relleno = caja_plana(860 * px, 150 * px, tuple(c * 0.45 for c in azul), cam, (0, y, -1.0008), "aviso_op")
+                borde_az = caja_plana(892 * px, 182 * px, azul, cam, (0, y, -1.0012), "aviso_op")
+                for o in (relleno, borde_az):
+                    visible_entre(o, max(f0 + 3, fr(r0)), fr(r1))
 
     if conf.get("subtitulos") == "karaoke":
         subtitulos_karaoke(cam, plan, px, y_de, conf.get("karaoke", {}))
@@ -718,6 +730,12 @@ def textos_en_camara(cam, plan, lente, conf=None):
         objs = texto_doble(t["texto"], 86 * px, color_t, cam, (0, y_de(conf.get("titulo_altura", 0.17)), -1),
                            grosor=0.11)
         pop(objs, fr(t["t0"]) + 2, fr(t["t1"]))
+
+    if plan.get("cierre"):        # texto final, p. ej. "SÍGUEME PARA LA PARTE 2"
+        c = plan["cierre"]
+        objs = texto_doble(c["texto"], 80 * px, tuple(conf.get("color_cierre", conf.get("color_titulo", AMARILLO))),
+                           cam, (0, y_de(conf.get("titulo_altura", 0.17)), -1), grosor=0.11)
+        pop(objs, fr(c["t0"]) + 2, fr(c["t1"]))
 
     for av in plan["avisos"]:
         raiz = enlazar(bpy.data.objects.new("aviso", None))
@@ -928,14 +946,122 @@ def _entrada(nodo, *nombres):
     return None
 
 
+_COMPOS = {}
+INDICE_SIN_CONTORNO = 32767
+
+
+def _composicion():
+    """Árbol de composición de Blender 5, compartido por el contorno y la niebla.
+    Cada efecto toma _COMPOS["imagen"], le añade lo suyo y lo deja conectado a la salida."""
+    if not _COMPOS:
+        s = bpy.context.scene
+        arbol = bpy.data.node_groups.new("composicion", "CompositorNodeTree")
+        arbol.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+        s.compositing_node_group = arbol
+        capas = arbol.nodes.new("CompositorNodeRLayers")
+        salida = arbol.nodes.new("NodeGroupOutput")
+        _COMPOS.update(arbol=arbol, capas=capas, salida=salida, imagen=capas.outputs["Image"])
+        arbol.links.new(_COMPOS["imagen"], salida.inputs[0])
+    return _COMPOS
+
+
+def _poner_imagen(socket):
+    c = _composicion()
+    c["imagen"] = socket
+    c["arbol"].links.new(socket, c["salida"].inputs[0])
+
+
+def contorno_rapido(color, grosor_1080):
+    """Contorno tipo cómic detectando bordes en la imagen ya renderizada (Blender 5).
+    Unas 10 veces más rápido que Freestyle, que usa un solo núcleo y mucha memoria."""
+    s = bpy.context.scene
+    capa = bpy.context.view_layer
+    s.render.use_freestyle = False
+    capa.use_pass_z = True
+    capa.use_pass_normal = True
+    capa.use_pass_object_index = True
+    i = 0
+    for o in s.objects:
+        if o.name.startswith(SIN_CONTORNO):
+            o.pass_index = INDICE_SIN_CONTORNO
+        else:
+            i += 1
+            o.pass_index = i % 30000 + 1
+    c = _composicion()
+    arbol, capas = c["arbol"], c["capas"]
+    nodo = arbol.nodes.new
+    enlazar_n = arbol.links.new
+
+    def mates(op, a, b=None, valor=None):
+        m = nodo("ShaderNodeMath")
+        m.operation = op
+        enlazar_n(a, m.inputs[0])
+        if b is not None:
+            enlazar_n(b, m.inputs[1])
+        elif valor is not None:
+            m.inputs[1].default_value = valor
+        return m.outputs[0]
+
+    def sobel(entrada):
+        f = nodo("CompositorNodeFilter")
+        f.inputs["Type"].default_value = "Sobel"
+        enlazar_n(entrada, f.inputs["Image"])
+        bw = nodo("CompositorNodeRGBToBW")
+        enlazar_n(f.outputs["Image"], bw.inputs["Image"])
+        return bw.outputs["Val"]
+
+    # 1) Cambio de objeto (siluetas entre piezas distintas)
+    borde_id = mates("GREATER_THAN", sobel(capas.outputs["Object Index"]), valor=0.5)
+    # 2) Salto de profundidad (silueta contra lo que hay detrás); log = salto relativo
+    prof = mates("LOGARITHM", mates("MINIMUM", capas.outputs["Depth"], valor=5000.0), valor=2.718)
+    borde_prof = mates("GREATER_THAN", sobel(prof), valor=0.35)
+    # 3) Cambio de orientación (aristas marcadas, como el "crease" de Freestyle)
+    borde_normal = mates("GREATER_THAN", sobel(capas.outputs["Normal"]), valor=1.4)
+    borde = mates("MAXIMUM", mates("MAXIMUM", borde_id, borde_prof), borde_normal)
+    # Sin contorno sobre textos, subtítulos y efectos
+    textos = nodo("CompositorNodeIDMask")
+    textos.inputs["Index"].default_value = INDICE_SIN_CONTORNO
+    enlazar_n(capas.outputs["Object Index"], textos.inputs["ID value"])
+    zona = nodo("CompositorNodeDilateErode")
+    zona.inputs["Size"].default_value = 3
+    enlazar_n(textos.outputs["Alpha"], zona.inputs["Mask"])
+    borde = mates("MULTIPLY", borde, mates("SUBTRACT", _uno(nodo), zona.outputs["Mask"]))
+    # Grosor y bordes suaves
+    extra = round((grosor_1080 * s.render.resolution_x / 1080 - 2) / 2)
+    if extra > 0:
+        grueso = nodo("CompositorNodeDilateErode")
+        grueso.inputs["Size"].default_value = extra
+        enlazar_n(borde, grueso.inputs["Mask"])
+        borde = grueso.outputs["Mask"]
+    suave = nodo("CompositorNodeAntiAliasing")
+    enlazar_n(borde, suave.inputs["Image"])
+    bw = nodo("CompositorNodeRGBToBW")
+    enlazar_n(suave.outputs["Image"], bw.inputs["Image"])
+    mezcla = nodo("ShaderNodeMix")
+    mezcla.data_type = "RGBA"
+    enlazar_n(bw.outputs["Val"], mezcla.inputs["Factor"])
+    enlazar_n(c["imagen"], mezcla.inputs["A"])
+    mezcla.inputs["B"].default_value = (*color, 1)
+    _poner_imagen(mezcla.outputs["Result"])
+
+
+def _uno(nodo):
+    v = nodo("ShaderNodeValue")
+    v.outputs[0].default_value = 1.0
+    return v.outputs[0]
+
+
 def contorno(color, grosor_1080):
     s = bpy.context.scene
+    if hasattr(s, "compositing_node_group") and os.environ.get("CONTORNO") != "freestyle":
+        return contorno_rapido(color, grosor_1080)
     s.render.use_freestyle = True
     s.render.line_thickness_mode = "ABSOLUTE"
     grosor = grosor_1080 * s.render.resolution_x / 1080
     capa = bpy.context.view_layer
     capa.use_freestyle = True
     ajustes = capa.freestyle_settings
+    ajustes.use_culling = True      # solo calcula el contorno de lo que ve la cámara (mucho más rápido)
     linea = ajustes.linesets[0] if len(ajustes.linesets) else ajustes.linesets.new("contorno")
     linea.select_by_visibility = True
     linea.select_by_edge_types = True
@@ -965,14 +1091,12 @@ def niebla(conf):
     color = (*conf.get("color", (0.05, 0.07, 0.12)), 1)
     fuerza = conf.get("fuerza", 0.85)
     if hasattr(s, "compositing_node_group"):          # Blender 5
-        arbol = bpy.data.node_groups.new("niebla", "CompositorNodeTree")
-        arbol.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
-        s.compositing_node_group = arbol
-        capas = arbol.nodes.new("CompositorNodeRLayers")
+        c = _composicion()
+        arbol, capas = c["arbol"], c["capas"]
         mult = arbol.nodes.new("ShaderNodeMath")
         mezcla = arbol.nodes.new("ShaderNodeMix")
         mezcla.data_type = "RGBA"
-        salida = arbol.nodes.new("NodeGroupOutput")
+        salida = c["salida"]
         ent_f, ent_a, ent_b, sal = mezcla.inputs["Factor"], mezcla.inputs["A"], mezcla.inputs["B"], mezcla.outputs["Result"]
     else:                                              # Blender 4
         s.use_nodes = True
@@ -992,9 +1116,11 @@ def niebla(conf):
     mult.inputs[1].default_value = fuerza
     arbol.links.new(capas.outputs["Mist"], mult.inputs[0])
     arbol.links.new(mult.outputs[0], ent_f)
-    arbol.links.new(capas.outputs["Image"], ent_a)
+    arbol.links.new(_COMPOS["imagen"] if _COMPOS else capas.outputs["Image"], ent_a)
     ent_b.default_value = color
     arbol.links.new(sal, salida.inputs[0])
+    if _COMPOS:
+        _COMPOS["imagen"] = sal
 
 
 def aplicar_estilo(nombre):
@@ -1035,6 +1161,19 @@ def aplicar_estilo(nombre):
         elif "mezcla" in mat and color and not color.is_linked:
             c, t, k = color.default_value, mat["mezcla"]["color"], mat["mezcla"]["cantidad"]
             color.default_value = tuple(c[i] * (1 - k) + t[i] * k for i in range(3)) + (1,)
+        if ("saturacion" in mat or "valor" in mat) and color and "color_fijo" not in mat:
+            sat, val = mat.get("saturacion", 1.0), mat.get("valor", 1.0)
+            if color.is_linked:          # texturas (modelos Kenney): nodo Tono/Saturación en medio
+                enlace = color.links[0]
+                hsv = m.node_tree.nodes.new("ShaderNodeHueSaturation")
+                hsv.inputs["Saturation"].default_value = sat
+                hsv.inputs["Value"].default_value = val
+                m.node_tree.links.new(enlace.from_socket, hsv.inputs["Color"])
+                m.node_tree.links.new(hsv.outputs["Color"], color)
+            else:
+                import colorsys
+                h, sv, v = colorsys.rgb_to_hsv(*color.default_value[:3])
+                color.default_value = (*colorsys.hsv_to_rgb(h, min(1, sv * sat), min(1, v * val)), 1)
     if "contorno" in e:
         contorno(tuple(e["contorno"].get("color", (0, 0, 0))), e["contorno"].get("grosor", 3.0))
     cielo = e.get("cielo", {})
@@ -1165,7 +1304,17 @@ def main():
             s.render.filepath = os.path.join(os.path.abspath(a.salida), f"ver_{float(seg):06.2f}.png")
             bpy.ops.render.render(write_still=True)
     else:
-        bpy.ops.render.render(animation=True)
+        # Imagen a imagen: mucho más rápido que render(animation=True) con contorno y niebla
+        # (~2 s frente a ~20 s por imagen). Si se interrumpió, sigue donde iba: no rehace las
+        # que ya existen (la carpeta se borra entera cuando cambia la escena).
+        carpeta = os.path.abspath(a.salida)
+        for f in range(1, total + 1):
+            ruta = os.path.join(carpeta, f"{f:04d}.png")
+            if os.path.exists(ruta) and os.path.getsize(ruta) > 0:
+                continue
+            s.frame_set(f)
+            s.render.filepath = ruta
+            bpy.ops.render.render(write_still=True)
 
 
 main()
